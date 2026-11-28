@@ -15,7 +15,7 @@ tools: Read, Grep, Glob, Bash
 - ghosts.db はキャッシュ DB（再スキャンで復旧可能）
 - 書き込み: DB アクター（`actor/`）専有スレッドが rusqlite で行う差分書込（`store_ghosts_delta` in `commands/ghost/store.rs`）
 - 読み込み: tauri-plugin-sql（sqlx）経由の SELECT（`ghostDatabase.ts`）
-- PRAGMA: rusqlite 書込接続の `configure_connection`（WAL・busy_timeout・synchronous=NORMAL 等）。`PRAGMA optimize`／条件付き VACUUM はアクターの `Job::Maintenance`。JS `loadDb()` は busy_timeout のみ
+- PRAGMA: rusqlite 書込接続の `configure_connection`（WAL・busy_timeout・synchronous=NORMAL 等）。`PRAGMA optimize`／条件付き VACUUM はアクターの `Job::Maintenance`。JS（`loadDb()`）は Rust が事前接続した読み取り専用の接続を `Database.get` で取るだけで、PRAGMA を実行しない（`busy_timeout` は sqlx の既定に任せる）
 - スキーマ: ghosts.db はマイグレーションを持たない使い捨てスキーマ（`cache_schema.rs` の `CACHE_SCHEMA`。ハッシュ不一致で起動時に全 DROP+CREATE）。user-data.db は `launch_history::ensure_schema` の追加式のみ。詳細は `src-tauri/CLAUDE.md`「SQLite」節
 
 ## チェック項目
@@ -43,7 +43,7 @@ tools: Read, Grep, Glob, Bash
 
 ### 5. 差分 UPSERT パターン
 - `store_ghosts_delta` の INSERT/UPDATE/DELETE 最小化ロジックが壊れていないか
-- `ghost_identity_key` の構成（NFKC(source) + `\x1f` + NFKC(directory_name)）が変更されていないか
+- `ghost_identity_key` の構成（NFKC+小文字化した source と directory_name を `\x1f` で連結。`store.rs` の `ghost_identity_key` が単一権威）が変更されていないか
 - `row_fingerprint` の対象フィールドに変更がないか（算出関数は `store.rs` が単一権威）
 
 ## 出力形式

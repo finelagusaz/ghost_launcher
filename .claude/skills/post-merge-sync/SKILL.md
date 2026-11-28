@@ -34,7 +34,7 @@ git pull origin main --ff-only
 
 ## ステップ 3: 依存の再同期（lockfile 変更時のみ）
 
-pull が lockfile を更新していたら、ローカルの依存を実体に合わせる。更新漏れのまま作業に入ると、`npm run build` が `@types/node` 欠落等で失敗し、コードの問題と切り分けにくい（#176 で実測）。判定は裁量でなく**機械的に**行う:
+pull が lockfile を更新していたら、ローカルの依存を実体に合わせる。更新漏れのまま作業に入ると、`npm run build` が `@types/node` 欠落等で失敗し、コードの問題と切り分けにくい。判定は裁量でなく**機械的に**行う:
 
 ```bash
 git diff --name-only "$before_sync"..HEAD -- package-lock.json Cargo.lock
