@@ -29,6 +29,20 @@ describe("describeError", () => {
     expect(message).not.toMatch(JAPANESE);
   });
 
+  it("起動するゴーストの指定の拒否は、渡した値を UI の言語の文言に載せる", () => {
+    const errors: CommandError[] = [
+      { kind: "ghostDirectoryNameInvalid", name: "\\\\server\\share\\evil" },
+      { kind: "ghostSourceNotLocal", path: "\\\\server\\share" },
+      { kind: "ghostDirectoryNotFound", path: "C:\\SSP\\ghost\\removed" },
+    ];
+    for (const error of errors) {
+      const message = describeError(error, t);
+      expect(message, error.kind).not.toBe(`error.${error.kind}`);
+      expect(message, error.kind).toContain("name" in error ? error.name : error.path);
+      expect(message, error.kind).not.toMatch(JAPANESE);
+    }
+  });
+
   it("種別の文言は言語の切替に追従する", async () => {
     const error: CommandError = { kind: "ghostFolderNotFound", path: "C:/SSP/ghost" };
     const en = describeError(error, t);

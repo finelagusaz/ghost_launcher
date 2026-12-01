@@ -21,6 +21,13 @@ pub enum CommandError {
     SspPathNotLocal { path: String },
     /// ssp.exe のプロセス起動に失敗した（`detail` は OS のエラー文）
     SspLaunchFailed { detail: String },
+    /// 起動するゴーストのディレクトリ名が単一の名前でない（区切り文字・`..`・ドライブや UNC の
+    /// プレフィックスを含む）。正規の UI からは起きない
+    GhostDirectoryNameInvalid { name: String },
+    /// 起動するゴーストの追加フォルダがローカルのドライブ文字で始まる絶対パスでない（UNC 等）
+    GhostSourceNotLocal { path: String },
+    /// 起動するゴーストのフォルダが無い（一覧の表示後に消された等）
+    GhostDirectoryNotFound { path: String },
     /// 必須の ghost フォルダ（`{ssp_path}/ghost`）が無い
     GhostFolderNotFound { path: String },
     /// 必須の ghost フォルダがディレクトリでない
