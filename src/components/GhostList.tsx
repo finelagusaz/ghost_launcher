@@ -24,6 +24,14 @@ interface Props {
   onClearSearch: () => void;
 }
 
+// 一覧が初めて描かれた時刻をブラウザに記録させる印（Element Timing API）。起動から一覧が
+// 見えるまでの時間を、性能計測（e2e/startup-render.perf.ts）がページの外から読む。
+// Fluent の Text は知らない属性を DOM へ渡さないため、ref で要素に直接付ける
+// （ref はコミット時に呼ばれ、描画より前に属性が付く）
+function markListElementTiming(el: HTMLElement | null): void {
+  el?.setAttribute("elementtiming", "ghost-list");
+}
+
 const ESTIMATED_ROW_HEIGHT = 100;
 const STACK_GAP = 8;
 const OVERSCAN_ROWS = 6;
@@ -186,7 +194,7 @@ export function GhostList({ ghosts, total, loadedStart, sspPath, searchQuery, lo
   if (!shouldVirtualize) {
     return (
       <div className={styles.root}>
-        <Text className={styles.count} aria-live="polite">
+        <Text className={styles.count} aria-live="polite" ref={markListElementTiming}>
           {t("list.count", { count: total })}
         </Text>
         <div className={styles.viewport} ref={viewportRef} data-testid="ghost-list-viewport">
@@ -219,7 +227,7 @@ export function GhostList({ ghosts, total, loadedStart, sspPath, searchQuery, lo
 
   return (
     <div className={styles.root}>
-      <Text className={styles.count} aria-live="polite">
+      <Text className={styles.count} aria-live="polite" ref={markListElementTiming}>
         {t("list.count", { count: total })}
       </Text>
       <div

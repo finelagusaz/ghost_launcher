@@ -34,6 +34,14 @@ npm run e2e:test
 
 **EdgeDriver と WebView2 Runtime のバージョン整合**: `edgedriver` パッケージは既定でシステム Edge から版を判定する。システム Edge と WebView2 Runtime の版が乖離している環境（Edge 148 だが WebView2 Runtime 147 など）では `SessionNotCreatedError` で全テストが失敗する。WebView2 Runtime の版は次のレジストリから取得できる: `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}` の `pv` 値。乖離時は `$env:EDGEDRIVER_VERSION = "147.0.3912.98"` のように WebView2 Runtime の版を環境変数で指定してから実行する。なお `edgedriver` の `download()` は cacheDir 内バイナリを版に関係なく返すため、harness は版指定時のみ `os.tmpdir()/edgedriver-{version}/` をバージョン別 cacheDir として渡す（`harness.ts` 参照）。
 
+## 起動と描画の計測（`*.perf.ts`）
+
+`e2e/startup-render.perf.ts` は E2E 専用ビルドを操作して、起動と描画を測る（`npm run e2e:perf`。直近の E2E 専用ビルドを使うので、アプリを変えたら先に `npm run e2e:build`）。アサーションを持たない計測なので `*.e2e.ts` に含めず、通常の E2E では走らない。値は `[perf]` で始まる 1 行 1 計測の JSON で標準出力へ出る。`PERF_RUNS`（既定 3）で回数、`PERF_SKIP_RENDER=1` で描画の計測を省く。
+
+- 起動: 初回起動（データ置き場を初期化）と 2 回目の起動（`createHarness({ keepAppData: true })` で前回の DB のまま）を交互に測る。IPC は Resource Timing に残るので、設定・DB・スキャン・SELECT の時系列をコードを変えずに取れる。一覧が初めて描かれた時刻は、`GhostList` の件数表示に付けた Element Timing の印（`elementtiming="ghost-list"`）から読む。Fluent の `Text` は知らない属性を DOM へ渡さないため、印は ref で付けている
+- 描画: rAF ごとに一覧を送ってフレーム間隔と long task を集める。先に 50 ms のビジーループを 1 フレームに挟み、長いフレームと long task として映ることで計器を較正する
+- 値の読み方と過去の結果は `docs/perf/startup-render.md` を参照
+
 ## 記述パターン
 
 - セレクタは日英両言語対応（XPath で `text()='起動' or text()='Launch'` のように記述）。開始時の言語を設定で決めているテストは、その言語だけでよい

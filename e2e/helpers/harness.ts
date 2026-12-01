@@ -118,6 +118,9 @@ async function createWebDriverSession(port: number, appBinary: string): Promise<
 export type HarnessOptions = {
   /// テスト開始時の設定。省略時は試験用 SSP を設定した日本語の状態。null は設定ファイルなし（初回起動）。
   settings?: E2eSettings;
+  /// true ならデータ置き場を初期化せず、前回の起動が残した設定・DB のまま起動する（2 回目の起動を
+  /// 測る性能計測用。テストは常に初期化して前のテストの状態を引き継がない）。
+  keepAppData?: boolean;
 };
 
 /// E2E 用のデータ置き場をテストごとに初期化してからアプリを起動する。
@@ -131,7 +134,9 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
   const settings = options.settings === undefined
     ? { ssp_path: fixtureSspPath(), language: "ja" as const }
     : options.settings;
-  await resetE2eAppData(settings);
+  if (!options.keepAppData) {
+    await resetE2eAppData(settings);
+  }
 
   let tauriDriver: ChildProcessWithoutNullStreams | undefined;
   let driver: WebDriver | undefined;

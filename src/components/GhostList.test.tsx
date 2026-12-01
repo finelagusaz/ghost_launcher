@@ -161,3 +161,18 @@ describe("GhostList - 先読み判定", () => {
     expect(onLoadMore).toHaveBeenCalledWith(0);
   });
 });
+
+// 起動から一覧が見えるまでの計測（e2e/startup-render.perf.ts）は、件数表示に付けた Element Timing の
+// 印を読む。印が消えると計測が黙って空になるため、仮想化の有無の両方の描画経路で縛る
+describe("GhostList - 起動計測の印（Element Timing）", () => {
+  it.each([
+    ["仮想化しない", 2],
+    ["仮想化する", 200],
+  ])("%s一覧の件数表示に elementtiming=ghost-list が付く", (_label, total) => {
+    vi.stubGlobal("ResizeObserver", vi.fn(function () { return { observe: vi.fn(), disconnect: vi.fn() }; }));
+    const ghosts = Array.from({ length: Math.min(total, 50) }, (_, i) => makeGhost(`G${i}`));
+    render(<GhostList {...baseProps} ghosts={ghosts} total={total} loading={false} />);
+    expect(screen.getByText("list.count")).toHaveAttribute("elementtiming", "ghost-list");
+    vi.unstubAllGlobals();
+  });
+});
