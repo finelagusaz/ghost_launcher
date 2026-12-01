@@ -82,21 +82,15 @@ export async function hasGhosts(requestKey: string): Promise<boolean> {
 // SELECT 対象列の単一権威。satisfies が GhostView に無い列名（typo・削除漏れ）を弾く。
 // 列を増減するときは GhostView（src/types/index.ts）と
 // src/test/fixtures/ghost-view-columns.json も更新する（Rust 側テストがスキーマと照合）。
+// UI が読む列だけを選ぶ。1 ページ 500 行を JSON で IPC へ載せるため、使わない列はそのまま
+// 毎ページの直列化・転送・解析のコストになる（検索用 _lower 列群は DB 内の WHERE・ORDER BY が
+// 参照するだけで、JS へ運ぶ必要がない）
 export const GHOST_VIEW_COLUMNS = [
   "name",
-  "sakura_name",
-  "kero_name",
   "craftman",
-  "craftmanw",
   "directory_name",
   "path",
   "source",
-  "name_lower",
-  "sakura_name_lower",
-  "kero_name_lower",
-  "craftman_lower",
-  "craftmanw_lower",
-  "directory_name_lower",
   "thumbnail_path",
   "thumbnail_use_self_alpha",
   "thumbnail_kind",

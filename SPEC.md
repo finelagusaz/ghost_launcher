@@ -128,9 +128,12 @@ SQLite `ghosts` テーブルからの SELECT 結果を表す型（`diff_fingerpr
 選択列は `src/test/fixtures/ghost-view-columns.json` を単一権威として、TS 型・SELECT 文・DB スキーマの
 三者が機械照合される（TS コンパイル時検査 + vitest + cargo test）。
 
-`Ghost`（§4.1）のメタデータフィールドに加えて、NFKC 正規化・小文字版の検索用 6 列
-（`name_lower` / `sakura_name_lower` / `kero_name_lower` / `craftman_lower` /
-`craftmanw_lower` / `directory_name_lower`）と、永続参照キー `ghost_identity_key` を持つ。
+一覧の描画と起動に使う列だけを持つ（`name` / `craftman` / `directory_name` / `path` / `source` /
+`thumbnail_path` / `thumbnail_use_self_alpha` / `thumbnail_kind` と、永続参照キー `ghost_identity_key`）。
+検索用の `_lower` 列群やキャラ名（`sakura_name` / `kero_name`）・`craftmanw` は WHERE・ORDER BY が
+DB 内で参照するだけで、SELECT しない。1 ページ 500 行を JSON で IPC へ載せるため、表示に使わない列は
+そのまま毎ページの直列化・転送・解析のコストになる（計測は `docs/perf/` を参照）。列を足すのは UI が
+読むようになったときだけにする。
 
 ### 4.3 ghosts テーブル（SQLite 揮発キャッシュ）
 

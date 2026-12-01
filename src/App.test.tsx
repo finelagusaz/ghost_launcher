@@ -92,8 +92,6 @@ function makeGhost(name: string) {
     directory_name: name.toLowerCase(),
     path: `/${name}`,
     source: "ssp",
-    name_lower: name.toLowerCase(),
-    directory_name_lower: name.toLowerCase(),
   };
 }
 

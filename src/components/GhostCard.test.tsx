@@ -31,22 +31,13 @@ vi.mock("../hooks/useLauncherToasts", () => ({
 
 const makeGhost = (overrides?: Partial<GhostView>): GhostView => ({
   name: "テストゴースト",
-  sakura_name: "",
-  kero_name: "",
   craftman: "",
-  craftmanw: "",
   directory_name: "test_ghost",
   path: "/test/path",
   source: "ssp",
   thumbnail_path: "",
   thumbnail_use_self_alpha: false,
   thumbnail_kind: "",
-  name_lower: "",
-  sakura_name_lower: "",
-  kero_name_lower: "",
-  craftman_lower: "",
-  craftmanw_lower: "",
-  directory_name_lower: "",
   ...overrides,
 });
 

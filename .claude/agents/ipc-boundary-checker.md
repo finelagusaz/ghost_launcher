@@ -48,8 +48,8 @@ grep -rn -A2 '#\[tauri::command\]' src-tauri/src | grep -E 'fn '
 - フロントエンドでエラーが適切にキャッチされているか。invoke の reject 値は `Error` でなく、Rust のエラー値そのもの（`CommandError` ならオブジェクト）である。`e.message`・`String(e)` で受けず、`describeError`・`formatErrorDetail` を通しているか
 
 ### 5. GhostView との整合
-- `GhostView`（手書き型）のフィールドが DB スキーマの SELECT 結果と一致しているか
-- DB にカラムを追加した場合、`GhostView` にも反映されているか
+- `GhostView`（手書き型）のフィールドが SELECT 列（共有 fixture `ghost-view-columns.json`）と一致しているか
+- `GhostView` は UI が読む列だけを持つ DB 列の部分集合。UI が新しい列を読むときだけ fixture・型・SELECT を揃えて足し、DB にカラムを足しただけでは足さない
 
 ## 出力形式
 

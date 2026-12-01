@@ -4,24 +4,15 @@ export type ThumbnailKind = "surface" | "thumbnail" | "";
 
 export type SortOrder = "name" | "recent" | "frequency" | "random";
 
-/** DB クエリ結果。_lower カラムを含み、diff_fingerprint は SELECT 対象外 */
+/** DB クエリ結果。一覧の描画と起動に使う列だけを持つ（検索用 _lower 列群などは SELECT しない） */
 export interface GhostView {
   name: string;
-  sakura_name: string;
-  kero_name: string;
   craftman: string;
-  craftmanw: string;
   directory_name: string;
   path: string;
   source: string;
   thumbnail_path: string;
   thumbnail_use_self_alpha: boolean;
   thumbnail_kind: ThumbnailKind;
-  name_lower: string;
-  sakura_name_lower: string;
-  kero_name_lower: string;
-  craftman_lower: string;
-  craftmanw_lower: string;
-  directory_name_lower: string;
   ghost_identity_key: string;
 }

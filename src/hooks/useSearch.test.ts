@@ -16,8 +16,6 @@ function makeGhost(name: string, dir: string): GhostView {
     directory_name: dir,
     path: `/${dir}`,
     source: "ssp",
-    name_lower: name.toLowerCase(),
-    directory_name_lower: dir.toLowerCase(),
   };
 }
 
