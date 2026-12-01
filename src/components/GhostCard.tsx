@@ -215,11 +215,21 @@ export const GhostCard = memo(function GhostCard({ ghost, sspPath, selected }: P
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sourceFolderLabel = ghost.source !== "ssp" ? getSourceFolderLabel(ghost.source) : null;
 
-  const handleMouseEnter = useCallback(() => {
+  // カーソルがカード内にあるか。表示の遅延はカードに入って最初の 1 回だけ始める
+  const hoveringRef = useRef(false);
+
+  // 入りの検出に onMouseEnter を使わない。止まったカーソルの下へカードが差し込まれる（検索で
+  // 一覧が入れ替わる）と、ブラウザは差し込まれた要素へ mouseover だけを送り、外れた要素からの
+  // mouseout を送らない。React の onMouseEnter は mouseout 側で組み立てられるため発火せず、
+  // その後カード内で動かしても入ったことにならない。カード内の mouseover は必ず届く
+  const handleMouseOver = useCallback(() => {
+    if (hoveringRef.current) return;
+    hoveringRef.current = true;
     hoverTimerRef.current = setTimeout(() => setShowOverlay(true), 150);
   }, []);
 
   const handleMouseLeave = useCallback(() => {
+    hoveringRef.current = false;
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
@@ -265,7 +275,7 @@ export const GhostCard = memo(function GhostCard({ ghost, sspPath, selected }: P
       className={mergeClasses(styles.card, selected && styles.cardSelected)}
       appearance="outline"
       data-selected={selected ? "true" : undefined}
-      onMouseEnter={handleMouseEnter}
+      onMouseOver={handleMouseOver}
       onMouseLeave={handleMouseLeave}
     >
       <div className={styles.row}>
