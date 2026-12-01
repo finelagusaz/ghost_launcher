@@ -24,7 +24,7 @@ cargo update --dry-run
 - **上流の変更が意図的か先に確かめる**: 更新で壊れたとき、原因を「上流の不備」と決めつけない。changelog が設計判断として名指ししているなら（例: Fluent UI 9.74.6 の ESM-first 化は `drop the node export condition` と明記）、**待っても直らないため「上流の修正を待つ」は選択肢にならず、追随か据え置きの二択になる**。見送りを issue 化する際もこの区別を書く
 - **`Cargo.lock` に増えたクレートを供給網の増加と即断しない**: optional dependency は feature が有効化されなくても lock に記録される。`cargo tree -i <crate>`（必要なら `--target all`）と突き合わせ、ビルドグラフに現れないなら実際にコンパイルされるクレートは増えていない。lock と `cargo tree` の食い違いそのものが答えになる
 - **tauri 系**（`@tauri-apps/cli` / `@tauri-apps/api` / 各プラグイン / `tauri` クレート）: CLI・api・プラグインの版を揃える
-- **rusqlite / libsqlite3-sys**: `tauri-plugin-sql` との links 制約で上限が固定されている。`src-tauri/CLAUDE.md`「rusqlite と sqlx-sqlite の libsqlite3-sys 共有制約」を読み、解錠条件を満たしていない限り major bump しない
+- **rusqlite / libsqlite3-sys**: `tauri-plugin-sql`（sqlx-sqlite）との links 制約で上限が決まる。`src-tauri/CLAUDE.md`「rusqlite と sqlx-sqlite の libsqlite3-sys 共有制約」を読み、要求範囲を実測して収まる版までに留める
 - **シリアライズ・ストレージ形式に関わるクレート**: 後方互換性の検証手順（`src-tauri/CLAUDE.md`「依存クレートの移行・更新」）に従う
 
 ## ステップ 3: 更新の実行
