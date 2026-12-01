@@ -53,6 +53,8 @@
   "error.sspExeNotFound": "找不到 ssp.exe：{{path}}",
   "error.sspPathNotLocal": "SSP 文件夹必须是以盘符开头的路径（不能使用 \\\\server\\share 这样的网络共享路径）：{{path}}",
   "error.sspLaunchFailed": "无法启动SSP：{{detail}}",
+  "error.ghostDirectoryNameInvalid": "幽灵的文件夹名不是单一的文件夹名，未启动：{{name}}",
+  "error.ghostSourceNotLocal": "附加文件夹不是以盘符开头的路径，无法启动幽灵（\\\\server\\share 这样的网络共享，请先映射为驱动器后重新添加文件夹）：{{path}}",
   "error.ghostFolderNotFound": "找不到 ghost 文件夹：{{path}}",
   "error.ghostFolderNotDirectory": "ghost 不是文件夹：{{path}}",
   "error.ghostFolderUnreadable": "无法读取文件夹：{{path}}（{{detail}}）",

@@ -53,6 +53,8 @@
   "error.sspExeNotFound": "ssp.exe が見つかりません: {{path}}",
   "error.sspPathNotLocal": "SSP フォルダはドライブ文字で始まるパスで指定してください（\\\\server\\share のようなネットワーク共有のパスは使えません）: {{path}}",
   "error.sspLaunchFailed": "SSP を起動できませんでした: {{detail}}",
+  "error.ghostDirectoryNameInvalid": "ゴーストのフォルダ名が単一のフォルダ名でないため、起動しませんでした: {{name}}",
+  "error.ghostSourceNotLocal": "追加フォルダがドライブ文字で始まるパスでないため、ゴーストを起動できません（\\\\server\\share のようなネットワーク共有は、ドライブに割り当ててから追加し直してください）: {{path}}",
   "error.ghostFolderNotFound": "ghost フォルダが見つかりません: {{path}}",
   "error.ghostFolderNotDirectory": "ghost フォルダがフォルダではありません: {{path}}",
   "error.ghostFolderUnreadable": "フォルダを読み取れませんでした: {{path}}（{{detail}}）",

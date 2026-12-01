@@ -54,6 +54,8 @@
   "error.sspExeNotFound": "ssp.exe not found: {{path}}",
   "error.sspPathNotLocal": "The SSP folder must be a path starting with a drive letter (network share paths such as \\\\server\\share are not allowed): {{path}}",
   "error.sspLaunchFailed": "Could not start SSP: {{detail}}",
+  "error.ghostDirectoryNameInvalid": "The ghost was not launched because its folder name is not a single folder name: {{name}}",
+  "error.ghostSourceNotLocal": "Cannot launch the ghost because its additional folder is not a path starting with a drive letter (map a network share such as \\\\server\\share to a drive and add the folder again): {{path}}",
   "error.ghostFolderNotFound": "ghost folder not found: {{path}}",
   "error.ghostFolderNotDirectory": "ghost folder is not a folder: {{path}}",
   "error.ghostFolderUnreadable": "Could not read the folder: {{path}} ({{detail}})",

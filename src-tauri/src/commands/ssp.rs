@@ -1,20 +1,47 @@
-use std::path::Path;
+use std::path::{Component, Path};
 use std::process::Command;
 
 use crate::commands::error::CommandError;
 use crate::local_path::is_local_drive_path;
 
-/// SSP へ渡すゴースト指定引数を構築する。
+/// SSP へ渡すゴースト指定引数（`/g`）を、webview から受け取った値を検証してから構築する。
 /// SSP 内ゴースト（source == "ssp"）はディレクトリ名のみ、外部ゴーストはフルパス。
-fn build_ghost_arg(ghost_source: &str, ghost_directory_name: &str) -> String {
-    if ghost_source == "ssp" {
-        ghost_directory_name.to_string()
-    } else {
-        Path::new(ghost_source)
-            .join(ghost_directory_name)
-            .to_string_lossy()
-            .into_owned()
+///
+/// `/g` はフルパスも受けるため、乗っ取られた webview が UNC を渡すとリモートのゴースト
+/// （SHIORI DLL）を読ませられる。これを防ぐため、ファイルシステムに触れる前に字句で絞る。
+/// - ディレクトリ名は単一の名前に限る（`Path::join` は絶対パスを渡すと丸ごと置き換えるので、
+///   外部ゴーストでも必要）
+/// - 外部ゴーストの追加フォルダはローカルのドライブ文字で始まる絶対パスに限る（`local_path`）
+fn build_ghost_arg(ghost_source: &str, ghost_directory_name: &str) -> Result<String, CommandError> {
+    if !is_single_name(ghost_directory_name) {
+        return Err(CommandError::GhostDirectoryNameInvalid {
+            name: ghost_directory_name.to_string(),
+        });
     }
+    if ghost_source == "ssp" {
+        return Ok(ghost_directory_name.to_string());
+    }
+    let source = Path::new(ghost_source);
+    if !is_local_drive_path(source) {
+        return Err(CommandError::GhostSourceNotLocal {
+            path: ghost_source.to_string(),
+        });
+    }
+    Ok(source
+        .join(ghost_directory_name)
+        .to_string_lossy()
+        .into_owned())
+}
+
+/// 区切り文字・`.`・`..`・プレフィックスを含まない、単一のフォルダ名か。
+/// `components()` は末尾の区切りや途中の `.` を畳むため、成分が入力全体と一致することまで確かめる
+/// （`foo\`・`foo/.` も 1 成分に見える）。
+fn is_single_name(name: &str) -> bool {
+    let mut components = Path::new(name).components();
+    matches!(
+        (components.next(), components.next()),
+        (Some(Component::Normal(only)), None) if only == name
+    ) && !name.contains(['/', '\\'])
 }
 
 /// SSP フォルダのパスを検証する（ssp.exe の存在確認）
@@ -38,6 +65,8 @@ pub fn launch_ghost(
     ghost_source: String,
 ) -> Result<(), CommandError> {
     ensure_local_ssp_path(&ssp_path)?;
+    // 検証はファイルシステムに触れる（ssp.exe の存在確認）前に済ませる
+    let ghost_arg = build_ghost_arg(&ghost_source, &ghost_directory_name)?;
     let ssp_exe = Path::new(&ssp_path).join("ssp.exe");
 
     if !ssp_exe.exists() {
@@ -45,8 +74,6 @@ pub fn launch_ghost(
             path: ssp_exe.display().to_string(),
         });
     }
-
-    let ghost_arg = build_ghost_arg(&ghost_source, &ghost_directory_name);
 
     Command::new(&ssp_exe)
         .arg("/g")
@@ -126,14 +153,108 @@ mod tests {
 
     #[test]
     fn ssp内ゴーストはディレクトリ名のみを渡す() {
-        assert_eq!(build_ghost_arg("ssp", "my_ghost"), "my_ghost");
+        assert_eq!(
+            build_ghost_arg("ssp", "my_ghost"),
+            Ok("my_ghost".to_string())
+        );
     }
 
     #[test]
+    #[cfg(windows)]
     fn 外部ゴーストはsourceと結合したフルパスを渡す() {
         assert_eq!(
             build_ghost_arg("C:\\Ghosts\\Extra", "my_ghost"),
-            "C:\\Ghosts\\Extra\\my_ghost"
+            Ok("C:\\Ghosts\\Extra\\my_ghost".to_string())
+        );
+    }
+
+    #[test]
+    fn ディレクトリ名は日本語や記号を含む単一の名前なら通す() {
+        for name in ["さくら", "サムネ 記号 #%+&=;", "ghost.v2", "my_ghost"] {
+            assert_eq!(build_ghost_arg("ssp", name), Ok(name.to_string()), "{name}");
+        }
+    }
+
+    /// `/g` は名前を SSP の ghost フォルダからの相対で解くが、フルパスも受ける。乗っ取られた webview が
+    /// UNC を渡すとリモートのゴースト（SHIORI DLL）を読ませられるため、単一の名前に限る。
+    /// 外部ゴーストでも `Path::join` は絶対パスを渡すと丸ごと置き換えるので、両経路で拒否する。
+    #[test]
+    fn 単一の名前でないディレクトリ名はsspと外部ゴーストの両方で拒否する() {
+        let names = [
+            "",
+            ".",
+            "..",
+            "foo\\",
+            "foo/",
+            "foo/.",
+            "a\\b",
+            "a/b",
+            "..\\evil",
+            "C:foo",
+            "C:",
+            "\\foo",
+            "/foo",
+            "\\\\attacker.invalid\\share\\evil",
+            "//attacker.invalid/share/evil",
+            "\\\\?\\C:\\evil",
+        ];
+        for source in ["ssp", "C:\\Ghosts\\Extra"] {
+            for name in names {
+                assert_eq!(
+                    build_ghost_arg(source, name),
+                    Err(CommandError::GhostDirectoryNameInvalid {
+                        name: name.to_string()
+                    }),
+                    "source={source} name={name}"
+                );
+            }
+        }
+    }
+
+    /// `//server/share` は Windows 以外では絶対パスなので、Windows でだけ確かめる
+    #[test]
+    #[cfg(windows)]
+    fn ローカルのドライブでない追加フォルダのゴーストは拒否する() {
+        for source in [
+            "\\\\attacker.invalid\\share",
+            "//attacker.invalid/share",
+            "\\\\?\\UNC\\attacker.invalid\\share",
+            "Ghosts",
+            "C:Ghosts",
+            "C:\\Ghosts\\..\\Other",
+        ] {
+            assert_eq!(
+                build_ghost_arg(source, "my_ghost"),
+                Err(CommandError::GhostSourceNotLocal {
+                    path: source.to_string()
+                }),
+                "{source}"
+            );
+        }
+    }
+
+    /// 拒否は `ssp.exe` の存在確認（と spawn）より前に来る。後に来れば `SspExeNotFound` が返り落ちる。
+    #[test]
+    #[cfg(windows)]
+    fn launch_ghost_はゴースト指定を存在確認より前に拒否する() {
+        let ssp_path = "C:\\__ghost_launcher_no_such_dir__".to_string();
+        let by_name = launch_ghost(
+            ssp_path.clone(),
+            "\\\\attacker.invalid\\share\\evil".to_string(),
+            "ssp".to_string(),
+        );
+        assert!(
+            matches!(by_name, Err(CommandError::GhostDirectoryNameInvalid { .. })),
+            "{by_name:?}"
+        );
+        let by_source = launch_ghost(
+            ssp_path,
+            "my_ghost".to_string(),
+            "\\\\attacker.invalid\\share".to_string(),
+        );
+        assert!(
+            matches!(by_source, Err(CommandError::GhostSourceNotLocal { .. })),
+            "{by_source:?}"
         );
     }
 

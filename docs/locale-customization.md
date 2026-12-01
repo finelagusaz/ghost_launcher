@@ -98,6 +98,8 @@ locales/
 | `error.sspExeNotFound` | 選んだフォルダに ssp.exe が無い | `{{path}}` |
 | `error.sspPathNotLocal` | SSP フォルダがドライブ文字で始まるパスでない（ネットワーク共有のパス等） | `{{path}}` |
 | `error.sspLaunchFailed` | SSP のプロセス起動の失敗 | `{{detail}}` |
+| `error.ghostDirectoryNameInvalid` | 起動するゴーストのフォルダ名が単一のフォルダ名でない（正規の画面操作からは出ない） | `{{name}}` |
+| `error.ghostSourceNotLocal` | 起動するゴーストの追加フォルダがドライブ文字で始まるパスでない（ネットワーク共有のパス等） | `{{path}}` |
 | `error.ghostFolderNotFound` | SSP の ghost フォルダが無い | `{{path}}` |
 | `error.ghostFolderNotDirectory` | SSP の ghost がフォルダでない | `{{path}}` |
 | `error.ghostFolderUnreadable` | SSP の ghost フォルダを読み取れない | `{{path}}` `{{detail}}` |
@@ -223,6 +225,8 @@ locales/
 | `error.sspExeNotFound` | ssp.exe is missing from the selected folder | `{{path}}` |
 | `error.sspPathNotLocal` | The SSP folder is not a path starting with a drive letter (e.g. a network share path) | `{{path}}` |
 | `error.sspLaunchFailed` | Starting the SSP process failed | `{{detail}}` |
+| `error.ghostDirectoryNameInvalid` | The folder name of the ghost to launch is not a single folder name (never shown through normal use of the UI) | `{{name}}` |
+| `error.ghostSourceNotLocal` | The additional folder of the ghost to launch is not a path starting with a drive letter (e.g. a network share path) | `{{path}}` |
 | `error.ghostFolderNotFound` | SSP's ghost folder is missing | `{{path}}` |
 | `error.ghostFolderNotDirectory` | SSP's ghost is not a folder | `{{path}}` |
 | `error.ghostFolderUnreadable` | SSP's ghost folder cannot be read | `{{path}}` `{{detail}}` |

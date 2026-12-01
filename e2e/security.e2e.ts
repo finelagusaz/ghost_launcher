@@ -1,6 +1,7 @@
 import type { WebDriver } from "selenium-webdriver";
 import { test, expect } from "./helpers/test";
-import { fixtureSspPath } from "./helpers/fixture";
+import path from "node:path";
+import { fixtureSspPath, SPECIAL_GHOSTS } from "./helpers/fixture";
 import { waitForAppReady, waitForGhosts } from "./helpers/ui";
 
 // webview に渡した権限が設計どおり狭いことを、実際に拒否されることで確かめる。
@@ -120,5 +121,47 @@ test("SSP フォルダ: launch_ghost は UNC 上の ssp.exe を起動しない",
       ghostSource: "ssp",
     });
     expect(result, sspPath).toEqual({ ok: false, error: { kind: "sspPathNotLocal", path: sspPath } });
+  }
+});
+
+// ゴースト指定（SSP の /g 引数）も webview から受け取った値をそのまま渡さない。/g はフルパスも受けるため、
+// 乗っ取られた JS が UNC を渡すとリモートのゴースト（SHIORI DLL）を読ませられる。
+// SSP フォルダには ssp.exe の無いローカルのフォルダ（試験用 SSP の ghost フォルダ）を使う。検証は
+// 存在確認より前に来るので拒否の種別が返り、検証が外れれば sspExeNotFound が返って落ちる
+// （どちらでも spawn には届かない）
+test("ゴースト指定: launch_ghost は単一の名前でないフォルダ名と、ローカルでない追加フォルダを拒否する", async ({ harness }) => {
+  const { driver } = harness;
+  await waitForAppReady(driver);
+  const sspPath = path.join(fixtureSspPath(), "ghost");
+
+  // 対照: 正規の指定は検証を通り、存在確認まで進む（以下の拒否が、呼び出し経路の不備によるものでないことの確認）
+  for (const ghostSource of ["ssp", fixtureSspPath()]) {
+    const legit = await invokeFromWebview(driver, "launch_ghost", {
+      sspPath,
+      ghostDirectoryName: SPECIAL_GHOSTS.ascii.dir,
+      ghostSource,
+    });
+    expect(legit, ghostSource).toMatchObject({ ok: false, error: { kind: "sspExeNotFound" } });
+  }
+
+  // フォルダ名に UNC やパスを渡しても、SSP 内・外部ゴーストのどちらでも拒否する
+  for (const ghostSource of ["ssp", fixtureSspPath()]) {
+    for (const ghostDirectoryName of ["\\\\attacker.invalid\\share\\evil", "//attacker.invalid/share/evil", "..\\evil"]) {
+      const result = await invokeFromWebview(driver, "launch_ghost", { sspPath, ghostDirectoryName, ghostSource });
+      expect(result, `${ghostSource} ${ghostDirectoryName}`).toEqual({
+        ok: false,
+        error: { kind: "ghostDirectoryNameInvalid", name: ghostDirectoryName },
+      });
+    }
+  }
+
+  // 外部ゴーストの追加フォルダが UNC なら拒否する
+  for (const ghostSource of UNC_SSP_PATHS) {
+    const result = await invokeFromWebview(driver, "launch_ghost", {
+      sspPath,
+      ghostDirectoryName: "evil",
+      ghostSource,
+    });
+    expect(result, ghostSource).toEqual({ ok: false, error: { kind: "ghostSourceNotLocal", path: ghostSource } });
   }
 });
