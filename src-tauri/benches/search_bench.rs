@@ -47,7 +47,7 @@ fn run_select_json<P: rusqlite::Params>(conn: &Connection, sql: &str, params: P)
     use serde_json::{Map, Value};
 
     let mut stmt = conn.prepare_cached(sql).unwrap();
-    let names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let rows: Vec<Map<String, Value>> = stmt
         .query_map(params, |r| {
             let mut obj = Map::with_capacity(names.len());
