@@ -190,13 +190,18 @@ export function GhostList({ ghosts, total, loadedStart, sspPath, searchQuery, lo
     );
   }
 
+  // 件数表示（仮想化の有無で共通）。起動計測の印もここに 1 か所だけ付ける
+  const countHeader = (
+    <Text className={styles.count} aria-live="polite" ref={markListElementTiming}>
+      {t("list.count", { count: total })}
+    </Text>
+  );
+
   // 仮想化しない場合は全件表示
   if (!shouldVirtualize) {
     return (
       <div className={styles.root}>
-        <Text className={styles.count} aria-live="polite" ref={markListElementTiming}>
-          {t("list.count", { count: total })}
-        </Text>
+        {countHeader}
         <div className={styles.viewport} ref={viewportRef} data-testid="ghost-list-viewport">
           <div className={styles.stack}>
             {ghosts.map((ghost, idx) => (
@@ -227,9 +232,7 @@ export function GhostList({ ghosts, total, loadedStart, sspPath, searchQuery, lo
 
   return (
     <div className={styles.root}>
-      <Text className={styles.count} aria-live="polite" ref={markListElementTiming}>
-        {t("list.count", { count: total })}
-      </Text>
+      {countHeader}
       <div
         className={styles.viewport}
         ref={viewportRef}

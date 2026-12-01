@@ -161,20 +161,16 @@ fn bench_search(c: &mut Criterion) {
             group.bench_with_input(BenchmarkId::new("empty_sort", sort), &sql, |b, sql| {
                 b.iter(|| run_select(&conn, sql, rusqlite::params![RK, limit]));
             });
-        }
 
-        // 1 ページを JSON まで作るコスト（空クエリ・sort=name。params: [rk, limit]）。
-        // SQL の実行に加え、列の取り出しと直列化（plugin-sql が IPC へ載せる形）を含む
-        {
-            let sql = format!(
-                "SELECT {select_cols} FROM ghosts g WHERE g.request_key=? ORDER BY {} LIMIT ?",
-                order_by("name")
-            );
-            let bytes = run_select_json(&conn, &sql, rusqlite::params![RK, limit]);
-            println!("page_json/name: 1 ページの JSON = {bytes} バイト（n={n}・{limit} 件）");
-            group.bench_function("page_json/name", |b| {
-                b.iter(|| run_select_json(&conn, &sql, rusqlite::params![RK, limit]));
-            });
+            // 1 ページを JSON まで作るコスト（sort=name のみ）。SQL の実行に加え、列の取り出しと
+            // 直列化（plugin-sql が IPC へ載せる形）を含む
+            if sort == "name" {
+                let bytes = run_select_json(&conn, &sql, rusqlite::params![RK, limit]);
+                println!("page_json/name: 1 ページの JSON = {bytes} バイト（n={n}・{limit} 件）");
+                group.bench_function("page_json/name", |b| {
+                    b.iter(|| run_select_json(&conn, &sql, rusqlite::params![RK, limit]));
+                });
+            }
         }
 
         // 検索選択率 3 種（sort=name 固定。params: [rk, q, limit]）

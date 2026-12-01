@@ -54,7 +54,7 @@ npm run e2e:test
 
 1. `e2e/` に `*.e2e.ts` ファイルを作成（`ghost-list.e2e.ts` をテンプレートにする）
 2. `helpers/test.ts` の `test` と `expect` を使う（harness フィクスチャがテストごとにデータ置き場を初期化して起動する）。開始時の設定は `test.use({ settings: ... })` で選ぶ（既定: 試験用 SSP を設定した日本語の状態、`null`: 設定ファイルなしの初回起動）
-3. `helpers/ui.ts` のヘルパーを使う: `waitForAppReady`（初期ロード待機）、`waitForGhosts`（スキャン完了待機。現れなければ失敗する）、`searchAndWait`（検索して結果を待つ）、`visibleGhostNames`、`openSettings`/`closeSettings`
+3. `helpers/ui.ts` のヘルパーを使う: `waitForAppReady`（初期ロード待機）、`waitForGhosts`（スキャン完了待機。現れなければ失敗する）、`searchAndWait`（検索して結果を待つ）、`clearSearchAndWait`（検索を空にして一覧が戻るのを待つ）、`visibleGhostNames`、`openSettings`/`closeSettings`
 4. 要素取得は `data-testid` 属性を優先（`By.css("[data-testid='...']")`）。期待するゴーストは `helpers/fixture.ts` の定数（`SPECIAL_GHOSTS`・`FIXTURE_GHOST_TOTAL`）で名指しする
 5. 追加したテストは、前提を崩すと落ちることを一度確かめる（落ちないテストは、通るテストと区別がつかない）
 
