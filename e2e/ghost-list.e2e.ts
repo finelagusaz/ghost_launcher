@@ -1,7 +1,7 @@
-import { By, Key } from "selenium-webdriver";
+import { By } from "selenium-webdriver";
 import { test, expect } from "./helpers/test";
 import { FIXTURE_GHOST_TOTAL, SPECIAL_GHOSTS } from "./helpers/fixture";
-import { waitForAppReady, waitForGhosts, openSettings, closeSettings, visibleGhostNames } from "./helpers/ui";
+import { waitForAppReady, waitForGhosts, openSettings, closeSettings, visibleGhostNames, clearSearchAndWait } from "./helpers/ui";
 
 // 既定の開始状態: 試験用 SSP（e2e/helpers/fixture.ts）を設定した日本語の状態
 
@@ -83,8 +83,7 @@ test("検索: 一致しない語で空表示になり、クリアで一覧に戻
     "検索 0 件の空表示にならない",
   );
 
-  await searchInput.sendKeys(Key.chord(Key.CONTROL, "a"), Key.BACK_SPACE);
-  await waitForGhosts(driver, 10_000);
+  await clearSearchAndWait(driver);
 });
 
 test("スクロール＆ページネーション: 末尾までスクロールすると最後のゴーストが読み込まれる", async ({ harness }) => {

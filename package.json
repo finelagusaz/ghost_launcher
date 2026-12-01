@@ -20,7 +20,8 @@
     "e2e:setup": "cargo install tauri-driver --locked",
     "e2e:build": "node e2e/build.mjs",
     "e2e": "node e2e/build.mjs && playwright test -c playwright.tauri.config.ts",
-    "e2e:test": "playwright test -c playwright.tauri.config.ts"
+    "e2e:test": "playwright test -c playwright.tauri.config.ts",
+    "e2e:perf": "playwright test -c playwright.perf.config.ts"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.74.1",

@@ -1,4 +1,4 @@
-import { By, until, error as seleniumError, type WebDriver, type WebElement } from "selenium-webdriver";
+import { By, Key, until, error as seleniumError, type WebDriver, type WebElement } from "selenium-webdriver";
 
 /** アプリの初期ロードを待機する（ルート要素が描画されるまで） */
 export async function waitForAppReady(driver: WebDriver, timeoutMs = 15_000): Promise<void> {
@@ -40,6 +40,24 @@ export async function visibleGhostNames(driver: WebDriver): Promise<string[]> {
   );
 }
 
+/** 検索欄の入力要素 */
+function searchInput(driver: WebDriver): Promise<WebElement> {
+  return driver.findElement(By.css("[data-testid='search-input'] input"));
+}
+
+/**
+ * 検索欄を空にし、一覧が戻るまで待つ（searchAndWait の対）。既定ではカードが現れるまで待つ。
+ * 一覧が全件に戻ったことまで要るとき（スクロールを測る前など）は until で条件を渡す。
+ */
+export async function clearSearchAndWait(
+  driver: WebDriver,
+  until: () => Promise<boolean> = async () => (await driver.findElements(By.css("[data-testid='launch-button']"))).length > 0,
+  timeoutMs = 10_000,
+): Promise<void> {
+  await (await searchInput(driver)).sendKeys(Key.chord(Key.CONTROL, "a"), Key.BACK_SPACE);
+  await driver.wait(until, timeoutMs, "検索を空にしても一覧が戻らない");
+}
+
 /** 検索欄に入力し、表示中のゴースト名が条件を満たすまで待ってから返す */
 export async function searchAndWait(
   driver: WebDriver,
@@ -47,8 +65,7 @@ export async function searchAndWait(
   until: (names: string[]) => boolean,
   timeoutMs = 10_000,
 ): Promise<string[]> {
-  const input = await driver.findElement(By.css("[data-testid='search-input'] input"));
-  await input.sendKeys(query);
+  await (await searchInput(driver)).sendKeys(query);
   let names: string[] = [];
   try {
     await driver.wait(async () => {

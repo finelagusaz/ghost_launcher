@@ -38,6 +38,37 @@ fn run_select<P: rusqlite::Params>(conn: &Connection, sql: &str, params: P) -> u
         .count()
 }
 
+/// 1 ページを webview へ渡す形まで作る（列を取り出し、列名つきの行オブジェクトの配列を
+/// JSON へ直列化する）。tauri-plugin-sql の select は行ごとに列名→値の map を作って JSON で
+/// IPC へ載せるため、その形に揃える。run_select は列を取り出さず、投影の太さ（列数・文字列長）が
+/// 生むコストが見えないので、こちらで測る。戻り値は JSON のバイト数（計測外で記録に使う）。
+fn run_select_json<P: rusqlite::Params>(conn: &Connection, sql: &str, params: P) -> usize {
+    use rusqlite::types::ValueRef;
+    use serde_json::{Map, Value};
+
+    let mut stmt = conn.prepare_cached(sql).unwrap();
+    let names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let rows: Vec<Map<String, Value>> = stmt
+        .query_map(params, |r| {
+            let mut obj = Map::with_capacity(names.len());
+            for (i, name) in names.iter().enumerate() {
+                let v = match r.get_ref(i)? {
+                    ValueRef::Null => Value::Null,
+                    ValueRef::Integer(n) => Value::from(n),
+                    ValueRef::Real(f) => Value::from(f),
+                    ValueRef::Text(t) => Value::String(String::from_utf8_lossy(t).into_owned()),
+                    ValueRef::Blob(_) => Value::Null,
+                };
+                obj.insert(name.clone(), v);
+            }
+            Ok(obj)
+        })
+        .unwrap()
+        .filter_map(|r| r.ok())
+        .collect();
+    serde_json::to_vec(&rows).unwrap().len()
+}
+
 fn dump_query_plans() {
     let limit = page_limit();
     let (_g, conn) = seeded_readonly_db("plan", 1000);
@@ -130,6 +161,16 @@ fn bench_search(c: &mut Criterion) {
             group.bench_with_input(BenchmarkId::new("empty_sort", sort), &sql, |b, sql| {
                 b.iter(|| run_select(&conn, sql, rusqlite::params![RK, limit]));
             });
+
+            // 1 ページを JSON まで作るコスト（sort=name のみ）。SQL の実行に加え、列の取り出しと
+            // 直列化（plugin-sql が IPC へ載せる形）を含む
+            if sort == "name" {
+                let bytes = run_select_json(&conn, &sql, rusqlite::params![RK, limit]);
+                println!("page_json/name: 1 ページの JSON = {bytes} バイト（n={n}・{limit} 件）");
+                group.bench_function("page_json/name", |b| {
+                    b.iter(|| run_select_json(&conn, &sql, rusqlite::params![RK, limit]));
+                });
+            }
         }
 
         // 検索選択率 3 種（sort=name 固定。params: [rk, q, limit]）
