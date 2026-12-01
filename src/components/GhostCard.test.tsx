@@ -170,3 +170,86 @@ describe("GhostCard の起動フィードバック", () => {
     }
   });
 });
+
+describe("GhostCard: ホバーでサムネイルを出す", () => {
+  const thumbGhost = makeGhost({ thumbnail_path: "C:/SSP/ghost/a/thumbnail.png", thumbnail_use_self_alpha: true });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "ResizeObserver",
+      vi.fn(function () {
+        return { observe: vi.fn(), disconnect: vi.fn() };
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // 止まったカーソルの下へカードが差し込まれる（検索で一覧が入れ替わる）と、ブラウザは差し込まれた
+  // 要素へ mouseover だけを送り、外れた要素からの mouseout は送らない。React の onMouseEnter は
+  // mouseout 側で組み立てられるため、このとき発火しない
+  it("カーソルの下に現れたカードでも、カード内でマウスが動けばサムネイルが出る", () => {
+    render(
+      <div data-testid="outside">
+        <GhostCard ghost={thumbGhost} sspPath="C:/SSP" />
+      </div>,
+    );
+    const outside = screen.getByTestId("outside");
+    const name = screen.getByTestId("ghost-name");
+
+    fireEvent.mouseOver(name, { relatedTarget: outside });
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(screen.getByTestId("thumbnail-overlay")).toBeInTheDocument();
+  });
+
+  it("カード内の移動で遅延タイマーを張り直さない（動かし続けても 150 ms で出る）", () => {
+    render(<GhostCard ghost={thumbGhost} sspPath="C:/SSP" />);
+    const name = screen.getByTestId("ghost-name");
+    const button = screen.getByTestId("launch-button");
+
+    fireEvent.mouseOver(name);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    fireEvent.mouseOver(button, { relatedTarget: name });
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+
+    expect(screen.getByTestId("thumbnail-overlay")).toBeInTheDocument();
+  });
+
+  it("カードから出るとサムネイルを消し、出る前に始めた遅延表示も取り消す", () => {
+    render(
+      <div data-testid="outside">
+        <GhostCard ghost={thumbGhost} sspPath="C:/SSP" />
+      </div>,
+    );
+    const outside = screen.getByTestId("outside");
+    const name = screen.getByTestId("ghost-name");
+
+    fireEvent.mouseOver(name);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(screen.getByTestId("thumbnail-overlay")).toBeInTheDocument();
+
+    fireEvent.mouseOut(name, { relatedTarget: outside });
+    expect(screen.queryByTestId("thumbnail-overlay")).toBeNull();
+
+    // 出る前に始まった遅延は、出たあとに表示を起こさない
+    fireEvent.mouseOver(name, { relatedTarget: outside });
+    fireEvent.mouseOut(name, { relatedTarget: outside });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.queryByTestId("thumbnail-overlay")).toBeNull();
+  });
+});

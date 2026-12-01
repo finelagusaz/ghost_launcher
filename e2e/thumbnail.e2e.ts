@@ -48,6 +48,26 @@ for (const { ghost, title } of IMG_CASES) {
   });
 }
 
+// 検索で一覧が入れ替わると、止まったカーソルの下へ別のカードが差し込まれる。ブラウザはその要素へ
+// mouseover だけを送り、外れた要素からの mouseout を送らない。その後カード内で動かしても表示されること
+test("サムネイル: カーソルの下に検索結果のカードが現れても、カード内で動かせば表示される", async ({ harness }) => {
+  const { driver } = harness;
+  await waitForAppReady(driver);
+  await waitForGhosts(driver);
+  // 検索前の先頭カードの起動ボタンにカーソルを置く。検索後の唯一のカードも同じ位置に来る
+  const firstButton = await driver.findElement(By.css("[data-testid='launch-button']"));
+  await driver.actions().move({ origin: firstButton }).perform();
+
+  const { name } = THUMBNAIL_GHOSTS.symbols;
+  await searchAndWait(driver, name, (found) => found.length === 1 && found[0] === name);
+  const card = await driver.findElement(By.css("[data-testid='ghost-name']"));
+  await driver.actions().move({ origin: card }).perform();
+  await driver.wait(async () => {
+    const found = await driver.findElements(By.css("[data-testid='thumbnail-overlay'] img"));
+    return found.length > 0;
+  }, 5_000, `${name} のサムネイル表示が出ない`);
+});
+
 test("サムネイル: surface0.png（アルファなし）はキーカラーを抜いて canvas に描かれる", async ({ harness }) => {
   const { driver } = harness;
   await waitForAppReady(driver);
