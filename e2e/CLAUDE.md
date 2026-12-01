@@ -40,6 +40,7 @@ npm run e2e:test
 
 - 起動: 初回起動（データ置き場を初期化）と 2 回目の起動（`createHarness({ keepAppData: true })` で前回の DB のまま）を交互に測る。IPC は Resource Timing に残るので、設定・DB・スキャン・SELECT の時系列をコードを変えずに取れる。一覧が初めて描かれた時刻は、`GhostList` の件数表示に付けた Element Timing の印（`elementtiming="ghost-list"`）から読む。Fluent の `Text` は知らない属性を DOM へ渡さないため、印は ref で付けている
 - 描画: rAF ごとに一覧を送ってフレーム間隔と long task を集める。先に 50 ms のビジーループを 1 フレームに挟み、長いフレームと long task として映ることで計器を較正する
+- CPU（`PERF_CPU=1`）: 何もしない・スクロール・ホバー表示の各場面で、本体と WebView2 のプロセス群が使った CPU 時間を測る（`e2e/perf/cpu-snapshot.ps1`。本体から親子関係で辿る）。先に描画プロセスで 1,000 ms のビジーループを回し、約 1,000 ms と出ることで較正する。スクロールは検索を空にして一覧が全件に戻ってから送る（ホバー表示の計測は検索で 1 件に絞る）
 - 値の読み方と過去の結果は `docs/perf/startup-render.md` を参照
 
 ## 記述パターン

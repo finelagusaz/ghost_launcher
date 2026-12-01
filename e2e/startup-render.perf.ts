@@ -165,12 +165,25 @@ async function measureJump(driver: WebDriver, fraction: number): Promise<{ ms: n
   return JSON.parse(raw);
 }
 
-/// ゴーストを名前で検索し、カードにマウスを載せてサムネイルのホバー表示を出す。マウスを載せてから
-/// 表示の中身（img の読込完了か、canvas の描画）が揃うまでの時間と、その間のフレーム間隔を測る。
-async function measureHover(driver: WebDriver, name: string): Promise<Record<string, unknown>> {
+/// 検索欄を空にし、一覧が試験用 SSP の全件に戻るまで待つ。ホバー表示の計測は検索で 1 件に絞るため、
+/// 戻さずにスクロールを測ると、1 件の一覧を送ることになり何も描かない（実際に CPU の計測で踏んだ）。
+async function clearSearch(driver: WebDriver): Promise<void> {
   const input = await driver.findElement(By.css("[data-testid='search-input'] input"));
   await input.sendKeys(Key.CONTROL, "a");
   await input.sendKeys(Key.BACK_SPACE);
+  await driver.wait(async () => {
+    const height = await driver.executeScript<number>(
+      "const vp = document.querySelector(\"[data-testid='ghost-list-viewport']\"); return vp ? vp.scrollHeight - vp.clientHeight : 0;",
+    );
+    return height > 10_000;
+  }, 10_000, "検索を空にしても一覧が全件に戻らない");
+}
+
+/// ゴーストを名前で検索し、カードにマウスを載せてサムネイルのホバー表示を出す。マウスを載せてから
+/// 表示の中身（img の読込完了か、canvas の描画）が揃うまでの時間と、その間のフレーム間隔を測る。
+async function measureHover(driver: WebDriver, name: string): Promise<Record<string, unknown>> {
+  await clearSearch(driver);
+  const input = await driver.findElement(By.css("[data-testid='search-input'] input"));
   await searchAndWait(driver, name, (found) => found.length === 1 && found[0] === name);
   // 前のホバー表示を閉じる（検索欄の上へマウスを逃がす）
   await driver.actions().move({ origin: input }).perform();
@@ -207,6 +220,44 @@ async function measureHover(driver: WebDriver, name: string): Promise<Record<str
       tag: el && el.tagName, size: el && (el.tagName === "CANVAS" ? el.width : el.naturalWidth) });
   `);
   return JSON.parse(raw);
+}
+
+type CpuRow = { pid: number; type: string; cpuMs: number };
+
+/// 本体と WebView2 のプロセス群の CPU 時間（e2e/perf/cpu-snapshot.ps1）。
+function cpuSnapshot(): CpuRow[] {
+  const out = execFileSync(
+    "powershell",
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "e2e/perf/cpu-snapshot.ps1"],
+    { encoding: "utf8" },
+  ).trim();
+  return out ? (JSON.parse(out) as CpuRow[]) : [];
+}
+
+/// 2 つのスナップショットの差（プロセスの種類ごと）。間に生まれたプロセスは全量を数え、
+/// 消えたプロセスは数えない（終わる前の分が取れないため。計測中に消えたら警告として残す）。
+function cpuDelta(before: CpuRow[], after: CpuRow[]): { totalMs: number; byType: Record<string, number>; vanished: number } {
+  const prev = new Map(before.map((r) => [r.pid, r.cpuMs]));
+  const byType: Record<string, number> = {};
+  let totalMs = 0;
+  for (const r of after) {
+    const d = r.cpuMs - (prev.get(r.pid) ?? 0);
+    byType[r.type] = Math.round(((byType[r.type] ?? 0) + d) * 10) / 10;
+    totalMs += d;
+  }
+  const alive = new Set(after.map((r) => r.pid));
+  return { totalMs: Math.round(totalMs), byType, vanished: before.filter((r) => !alive.has(r.pid)).length };
+}
+
+/// 場面を 1 つ実行し、その間に本体と WebView2 が使った CPU 時間を測る。
+/// coresUsed = CPU 時間 / 経過時間（1.0 で CPU 1 コアを使い切った量）。
+async function measureCpu(label: string, run: number, scenario: () => Promise<unknown>): Promise<void> {
+  const before = cpuSnapshot();
+  const t0 = Date.now();
+  await scenario();
+  const wallMs = Date.now() - t0;
+  const delta = cpuDelta(before, cpuSnapshot());
+  report("cpu", { label, run, wallMs, coresUsed: Math.round((delta.totalMs / wallMs) * 1000) / 1000, ...delta });
 }
 
 function summarize(frames: number[]): Record<string, number> {
@@ -253,6 +304,31 @@ test("起動と描画の計測", async () => {
   for (let run = 1; run <= RUNS; run++) {
     await measureLaunch("cold", false, run);
     await measureLaunch("warm", true, run);
+  }
+
+  if (process.env.PERF_CPU) {
+    const h = (globalThis as { __perfHarness?: Awaited<ReturnType<typeof createHarness>> }).__perfHarness;
+    if (!h) throw new Error("CPU の計測に使う起動が無い");
+    const d = h.driver;
+    try {
+      await d.sleep(2000); // 起動直後の処理を落ち着かせる
+      // 較正: 描画プロセスで 1000 ms のビジーループを回し、renderer の CPU 時間が約 1000 ms 増えること
+      await measureCpu("calibration-busy1000", 1, () =>
+        d.executeScript("const s = performance.now(); while (performance.now() - s < 1000) {}"));
+      for (let r = 1; r <= RUNS; r++) {
+        await measureCpu("idle-4s", r, () => d.sleep(4000));
+        await clearSearch(d);
+        await measureCpu("scroll-600frames", r, async () => {
+          const s = await measureScroll(d, { steps: 600, step: 30, busyFrame: -1, busyMs: 0 });
+          // 送った量も残す（一覧が絞られたまま測ると 0 になる）
+          report("cpu-scroll-distance", { run: r, scrolled: s.scrolled });
+        });
+        await measureCpu("hover-keycolor", r, () => measureHover(d, THUMBNAIL_GHOSTS.keyColor.name));
+      }
+    } finally {
+      await disposeHarness(h);
+    }
+    return;
   }
 
   if (process.env.PERF_SKIP_RENDER) {
