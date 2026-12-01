@@ -37,6 +37,12 @@ export const THUMBNAIL_GHOSTS = {
 export const FIXTURE_GHOST_TOTAL =
   NUMBERED_GHOST_COUNT + Object.keys(SPECIAL_GHOSTS).length + Object.keys(THUMBNAIL_GHOSTS).length;
 
+/// サムネイル画像の一辺。キーカラー（canvas で抜く経路）とアルファあり（img の経路）は、実物のサーフェスに
+/// 近い大きさにする（ホバー表示の描画の計測 e2e/startup-render.perf.ts が、デコードと canvas の処理の重さを測るため）。
+/// 経路の確認だけのもの（junction・記号）は小さいままでよい
+const LARGE_THUMBNAIL_SIZE = 512;
+const SMALL_THUMBNAIL_SIZE = 16;
+
 /// キーカラー画像の左上（抜かれる色）と、それ以外の色。
 export const KEY_COLOR = [255, 0, 0] as const;
 const BODY_COLOR = [0, 0, 255] as const;
@@ -130,21 +136,21 @@ export async function createFixtureSsp(root: string): Promise<string> {
   const { selfAlpha, keyColor, linked, symbols } = THUMBNAIL_GHOSTS;
   const descript = (name: string) => Buffer.from(`charset,UTF-8\nname,${name}\n`, "utf8");
   await writeGhost(ghostRoot, selfAlpha.dir, descript(selfAlpha.name));
-  await writeFile(fixtureThumbnailPath(sspPath, "selfAlpha"), makePng(16, true));
+  await writeFile(fixtureThumbnailPath(sspPath, "selfAlpha"), makePng(LARGE_THUMBNAIL_SIZE, true));
   await writeGhost(ghostRoot, symbols.dir, descript(symbols.name));
-  await writeFile(fixtureThumbnailPath(sspPath, "symbols"), makePng(16, true));
+  await writeFile(fixtureThumbnailPath(sspPath, "symbols"), makePng(SMALL_THUMBNAIL_SIZE, true));
   await writeGhost(ghostRoot, keyColor.dir, descript(keyColor.name));
   const keyShell = path.dirname(fixtureThumbnailPath(sspPath, "keyColor"));
   await mkdir(keyShell, { recursive: true });
-  await writeFile(fixtureThumbnailPath(sspPath, "keyColor"), makePng(16, false));
+  await writeFile(fixtureThumbnailPath(sspPath, "keyColor"), makePng(LARGE_THUMBNAIL_SIZE, false));
 
   // junction の実体は SSP の外に置く。junction は特権なしで作れる
   const target = linkedGhostTarget(sspPath);
   await writeGhost(path.dirname(target), path.basename(target), descript(linked.name));
-  await writeFile(path.join(target, "thumbnail.png"), makePng(16, true));
+  await writeFile(path.join(target, "thumbnail.png"), makePng(SMALL_THUMBNAIL_SIZE, true));
   await symlink(target, path.join(ghostRoot, linked.dir), "junction");
 
-  await writeFile(fixtureOutsidePngPath(sspPath), makePng(16, true));
+  await writeFile(fixtureOutsidePngPath(sspPath), makePng(SMALL_THUMBNAIL_SIZE, true));
 
   return sspPath;
 }

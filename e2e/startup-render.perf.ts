@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { test } from "@playwright/test";
-import type { WebDriver } from "selenium-webdriver";
+import { By, Key, type WebDriver } from "selenium-webdriver";
+import { THUMBNAIL_GHOSTS } from "./helpers/fixture";
 import { createHarness, disposeHarness } from "./helpers/harness";
-import { waitForGhosts } from "./helpers/ui";
+import { searchAndWait, waitForGhosts } from "./helpers/ui";
 
 // 起動と描画の計測（E2E 専用ビルドを操作する）。アサーションを持たない計測なので、
 // 通常の E2E（*.e2e.ts）には含めず、playwright.perf.config.ts から明示的に走らせる。
@@ -64,6 +65,8 @@ async function collectStartup(driver: WebDriver): Promise<Record<string, unknown
       const r = (x) => Math.round(x * 10) / 10;
       done(JSON.stringify({
         timeOrigin: performance.timeOrigin,
+        // 描いている大きさ（CSS px と拡大率）。ウィンドウの大きさ・拡大率を変えた計測の較正に使う
+        viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
         nav: nav && { responseEnd: r(nav.responseEnd), domInteractive: r(nav.domInteractive), dcl: r(nav.domContentLoadedEventEnd), load: r(nav.loadEventEnd) },
         paint: performance.getEntriesByType("paint").map((e) => [e.name, r(e.startTime)]),
         lcp,
@@ -162,6 +165,50 @@ async function measureJump(driver: WebDriver, fraction: number): Promise<{ ms: n
   return JSON.parse(raw);
 }
 
+/// ゴーストを名前で検索し、カードにマウスを載せてサムネイルのホバー表示を出す。マウスを載せてから
+/// 表示の中身（img の読込完了か、canvas の描画）が揃うまでの時間と、その間のフレーム間隔を測る。
+async function measureHover(driver: WebDriver, name: string): Promise<Record<string, unknown>> {
+  const input = await driver.findElement(By.css("[data-testid='search-input'] input"));
+  await input.sendKeys(Key.CONTROL, "a");
+  await input.sendKeys(Key.BACK_SPACE);
+  await searchAndWait(driver, name, (found) => found.length === 1 && found[0] === name);
+  // 前のホバー表示を閉じる（検索欄の上へマウスを逃がす）
+  await driver.actions().move({ origin: input }).perform();
+  await driver.sleep(400);
+  await driver.executeScript(`
+    const rec = { frames: [], longTasks: [], appearMs: null, drawnMs: null, stop: false, t0: 0 };
+    window.__perfHover = rec;
+    try {
+      rec.po = new PerformanceObserver((l) => { for (const e of l.getEntries()) rec.longTasks.push(Math.round(e.duration)); });
+      rec.po.observe({ type: "longtask" });
+    } catch (e) {}
+    let last = 0;
+    const loop = (t) => {
+      if (last) rec.frames.push(Math.round((t - last) * 10) / 10);
+      last = t;
+      const el = document.querySelector("[data-testid='thumbnail-overlay'] img, [data-testid='thumbnail-overlay'] canvas");
+      if (el && rec.appearMs === null) rec.appearMs = Math.round(performance.now() - rec.t0);
+      const drawn = el && (el.tagName === "CANVAS" ? el.width > 0 : el.complete && el.naturalWidth > 0);
+      if (drawn && rec.drawnMs === null) rec.drawnMs = Math.round(performance.now() - rec.t0);
+      if (!rec.stop) requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  `);
+  const card = await driver.findElement(By.css("[data-testid='ghost-name']"));
+  await driver.executeScript("window.__perfHover.t0 = performance.now();");
+  await driver.actions().move({ origin: card }).perform();
+  await driver.sleep(1000);
+  const raw = await driver.executeScript<string>(`
+    const rec = window.__perfHover;
+    rec.stop = true;
+    if (rec.po) rec.po.disconnect();
+    const el = document.querySelector("[data-testid='thumbnail-overlay'] img, [data-testid='thumbnail-overlay'] canvas");
+    return JSON.stringify({ appearMs: rec.appearMs, drawnMs: rec.drawnMs, frames: rec.frames, longTasks: rec.longTasks,
+      tag: el && el.tagName, size: el && (el.tagName === "CANVAS" ? el.width : el.naturalWidth) });
+  `);
+  return JSON.parse(raw);
+}
+
 function summarize(frames: number[]): Record<string, number> {
   const sorted = [...frames].sort((a, b) => a - b);
   const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
@@ -237,6 +284,15 @@ test("起動と描画の計測", async () => {
       await driver.sleep(500);
       const jump = await measureJump(driver, 0.95);
       report("jump", { run: r, ms: jump.ms, frames: summarize(jump.frames) });
+    }
+
+    // サムネイルのホバー表示（150 ms の遅延 → 画像の読込 → canvas ならキーカラー抜き → フェードイン）
+    for (const ghost of [THUMBNAIL_GHOSTS.keyColor, THUMBNAIL_GHOSTS.selfAlpha]) {
+      for (let r = 1; r <= RUNS; r++) {
+        const h = await measureHover(driver, ghost.name);
+        report("hover", { ghost: ghost.dir, run: r, appearMs: h.appearMs, drawnMs: h.drawnMs, tag: h.tag, size: h.size,
+          frames: summarize(h.frames as number[]), longTasks: h.longTasks });
+      }
     }
   } finally {
     await disposeHarness(harness);
