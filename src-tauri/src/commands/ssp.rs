@@ -1,4 +1,4 @@
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::commands::error::CommandError;
@@ -44,6 +44,35 @@ fn is_single_name(name: &str) -> bool {
     ) && !name.contains(['/', '\\'])
 }
 
+/// ゴースト指定が、実在するゴーストフォルダ（SSP 内は `{ssp_path}/ghost/{name}`、外部ゴーストは
+/// `{source}/{name}`）を指すか確かめる。
+///
+/// 字句の検証が見る区切り文字は ASCII の `\`・`/` だけで、SSP が受け取った文字列をどう解釈するか
+/// （ANSI のコードページへの変換で別の文字が区切りや引用符に化けうる）には依れない。実在するフォルダに
+/// 縛れば、SSP 側の解釈に依らず、利用者の手元にあるゴーストしか指せない。
+///
+/// 前提: `ssp_path` は `ensure_local_ssp_path` を通してある。確かめるパスは、検証を通した部品
+/// だけから組む（検証前の名前を結合すると UNC に置き換わり、`is_dir` が SMB 接続を起こす）。
+fn ensure_ghost_dir_exists(
+    ssp_path: &str,
+    ghost_source: &str,
+    ghost_directory_name: &str,
+) -> Result<(), CommandError> {
+    let ghost_arg = build_ghost_arg(ghost_source, ghost_directory_name)?;
+    let ghost_dir = if ghost_source == "ssp" {
+        Path::new(ssp_path).join("ghost").join(&ghost_arg)
+    } else {
+        PathBuf::from(&ghost_arg)
+    };
+    if ghost_dir.is_dir() {
+        Ok(())
+    } else {
+        Err(CommandError::GhostDirectoryNotFound {
+            path: ghost_dir.display().to_string(),
+        })
+    }
+}
+
 /// SSP フォルダのパスを検証する（ssp.exe の存在確認）
 #[tauri::command]
 pub fn validate_ssp_path(ssp_path: String) -> Result<(), CommandError> {
@@ -74,6 +103,7 @@ pub fn launch_ghost(
             path: ssp_exe.display().to_string(),
         });
     }
+    ensure_ghost_dir_exists(&ssp_path, &ghost_source, &ghost_directory_name)?;
 
     Command::new(&ssp_exe)
         .arg("/g")
@@ -105,8 +135,10 @@ fn ensure_local_ssp_path(ssp_path: &str) -> Result<(), CommandError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CommandError, build_ghost_arg, ensure_local_ssp_path, launch_ghost, validate_ssp_path,
+        CommandError, build_ghost_arg, ensure_ghost_dir_exists, ensure_local_ssp_path,
+        launch_ghost, validate_ssp_path,
     };
+    use crate::testutil::TempDirGuard;
 
     #[test]
     fn ローカルでないsspフォルダは渡したパスを載せた種別で拒否する() {
@@ -256,6 +288,53 @@ mod tests {
             matches!(by_source, Err(CommandError::GhostSourceNotLocal { .. })),
             "{by_source:?}"
         );
+    }
+
+    /// 字句の検証は ASCII の区切り文字しか見ない。SSP 側の文字列の解釈（ANSI 変換で `¥` が `\` に
+    /// 化ける等）に依らないよう、指定は実在するローカルのゴーストフォルダに縛る。
+    #[test]
+    fn ゴースト指定は実在するフォルダだけを通す() {
+        let workspace = TempDirGuard::new("ghost_launcher_ghost_dir_test");
+        let ssp = workspace.path().join("ssp");
+        let extra = workspace.path().join("extra");
+        std::fs::create_dir_all(ssp.join("ghost").join("alpha")).unwrap();
+        std::fs::create_dir_all(extra.join("beta")).unwrap();
+        let ssp = ssp.to_string_lossy().into_owned();
+        let extra = extra.to_string_lossy().into_owned();
+
+        assert_eq!(ensure_ghost_dir_exists(&ssp, "ssp", "alpha"), Ok(()));
+        assert_eq!(ensure_ghost_dir_exists(&ssp, &extra, "beta"), Ok(()));
+
+        // 字句の検証は通るが実在しない名前（存在しないゴースト・best-fit で区切りに化けうる文字・
+        // SSP の ghost フォルダと追加フォルダの取り違え）
+        for (source, name) in [
+            ("ssp", "missing"),
+            ("ssp", "¥¥attacker.invalid¥share¥evil"),
+            ("ssp", "x＂ ／o ＂"),
+            ("ssp", "beta"),
+            (extra.as_str(), "alpha"),
+        ] {
+            assert!(
+                matches!(
+                    ensure_ghost_dir_exists(&ssp, source, name),
+                    Err(CommandError::GhostDirectoryNotFound { .. })
+                ),
+                "source={source} name={name}"
+            );
+        }
+    }
+
+    #[test]
+    fn ゴーストフォルダの代わりにファイルがあれば拒否する() {
+        let workspace = TempDirGuard::new("ghost_launcher_ghost_file_test");
+        let ghost_root = workspace.path().join("ghost");
+        std::fs::create_dir_all(&ghost_root).unwrap();
+        std::fs::write(ghost_root.join("alpha"), "").unwrap();
+        let ssp = workspace.path().to_string_lossy().into_owned();
+        assert!(matches!(
+            ensure_ghost_dir_exists(&ssp, "ssp", "alpha"),
+            Err(CommandError::GhostDirectoryNotFound { .. })
+        ));
     }
 
     #[test]

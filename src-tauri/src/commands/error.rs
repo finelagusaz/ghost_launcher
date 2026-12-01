@@ -26,6 +26,8 @@ pub enum CommandError {
     GhostDirectoryNameInvalid { name: String },
     /// 起動するゴーストの追加フォルダがローカルのドライブ文字で始まる絶対パスでない（UNC 等）
     GhostSourceNotLocal { path: String },
+    /// 起動するゴーストのフォルダが無い（一覧の表示後に消された等）
+    GhostDirectoryNotFound { path: String },
     /// 必須の ghost フォルダ（`{ssp_path}/ghost`）が無い
     GhostFolderNotFound { path: String },
     /// 必須の ghost フォルダがディレクトリでない

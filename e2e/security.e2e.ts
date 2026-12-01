@@ -165,3 +165,21 @@ test("ゴースト指定: launch_ghost は単一の名前でないフォルダ�
     expect(result, ghostSource).toEqual({ ok: false, error: { kind: "ghostSourceNotLocal", path: ghostSource } });
   }
 });
+
+// 字句の検証は ASCII の区切り文字しか見ない。SSP が受け取った文字列をコードページへ変換すると
+// 別の文字が区切りに化けうる（cp932 の ¥ → \ 等）ため、指定は実在するゴーストフォルダに縛る。
+// SSP フォルダには ssp.exe のある試験用 SSP を使う（実在の確認は ssp.exe の存在確認の後に来る）。
+// 正しいビルドでは spawn に届かない
+test("ゴースト指定: launch_ghost は実在しないゴーストフォルダを指す指定で SSP を起動しない", async ({ harness }) => {
+  const { driver } = harness;
+  await waitForAppReady(driver);
+  const sspPath = fixtureSspPath();
+
+  for (const ghostDirectoryName of ["¥¥attacker.invalid¥share¥evil", "no_such_ghost"]) {
+    const result = await invokeFromWebview(driver, "launch_ghost", { sspPath, ghostDirectoryName, ghostSource: "ssp" });
+    expect(result, ghostDirectoryName).toEqual({
+      ok: false,
+      error: { kind: "ghostDirectoryNotFound", path: path.join(sspPath, "ghost", ghostDirectoryName) },
+    });
+  }
+});

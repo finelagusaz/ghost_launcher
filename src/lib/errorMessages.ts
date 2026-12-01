@@ -18,6 +18,7 @@ const KIND_KEYS: Record<KnownKind, string> = {
   sspLaunchFailed: "error.sspLaunchFailed",
   ghostDirectoryNameInvalid: "error.ghostDirectoryNameInvalid",
   ghostSourceNotLocal: "error.ghostSourceNotLocal",
+  ghostDirectoryNotFound: "error.ghostDirectoryNotFound",
   ghostFolderNotFound: "error.ghostFolderNotFound",
   ghostFolderNotDirectory: "error.ghostFolderNotDirectory",
   ghostFolderUnreadable: "error.ghostFolderUnreadable",

@@ -55,6 +55,7 @@
   "error.sspLaunchFailed": "Не удалось запустить SSP: {{detail}}",
   "error.ghostDirectoryNameInvalid": "Дух не запущен: имя его папки не является одиночным именем папки: {{name}}",
   "error.ghostSourceNotLocal": "Не удаётся запустить духа: дополнительная папка указана не путём, начинающимся с буквы диска (подключите сетевую папку вида \\\\server\\share как диск и добавьте папку заново): {{path}}",
+  "error.ghostDirectoryNotFound": "Папка духа не найдена. Обновите список кнопкой «$t(header.refresh)»: {{path}}",
   "error.ghostFolderNotFound": "Папка ghost не найдена: {{path}}",
   "error.ghostFolderNotDirectory": "ghost не является папкой: {{path}}",
   "error.ghostFolderUnreadable": "Не удалось прочитать папку: {{path}} ({{detail}})",

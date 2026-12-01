@@ -33,6 +33,7 @@ describe("describeError", () => {
     const errors: CommandError[] = [
       { kind: "ghostDirectoryNameInvalid", name: "\\\\server\\share\\evil" },
       { kind: "ghostSourceNotLocal", path: "\\\\server\\share" },
+      { kind: "ghostDirectoryNotFound", path: "C:\\SSP\\ghost\\removed" },
     ];
     for (const error of errors) {
       const message = describeError(error, t);
