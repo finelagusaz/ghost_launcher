@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 GitHub 上で PR がマージされた後、ローカル `main` を最新化し、作業ブランチを安全に削除する。
 
-> `origin` は HTTPS remote、認証は Git Credential Manager が担うため、標準の `git pull`/`git push origin` がそのまま通る。特別な迂回は不要。
+> `origin` は HTTPS remote で、認証は Git Credential Manager が担う（`git pull`/`git push origin` で通る）。
 
 ## 引数
 
